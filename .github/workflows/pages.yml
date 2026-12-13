@@ -1,0 +1,53 @@
+name: Deploy Web Flasher to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ARM toolchain
+        run: sudo apt-get update && sudo apt-get install -y gcc-arm-none-eabi
+
+      - name: Build firmware binaries for Web Flasher
+        run: |
+          mkdir -p docs/firmware
+
+          make -j"$(nproc)" TARGET=F072 SMITH=1 KEEP_SD=1 USE_LTO=yes BUILDDIR=build_smith_sd
+          cp build_smith_sd/H.bin docs/firmware/H-smith-sd.bin
+
+          make -j"$(nproc)" TARGET=F072 BUILDDIR=build_std
+          cp build_std/H.bin docs/firmware/H-standard.bin
+
+          make -j"$(nproc)" TARGET=F303 BUILDDIR=build_h4
+          cp build_h4/H4.bin docs/firmware/H4.bin
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
