@@ -16,32 +16,57 @@
       </p>
     </header>
 
+    <div id="browserWarn" class="card" style="display:none; border-color: var(--err);">
+      <strong>Unsupported Browser:</strong> WebUSB is required to flash over USB. Please open this page in
+      <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong> on Windows, macOS, Linux, or Android.
+    </div>
+
     <section class="card">
-      <h2>1. Choose Firmware</h2>
+      <h2>Step 1 — Put your NanoVNA into DFU (Update) Mode</h2>
+      <div class="col" style="gap: 0.6rem;">
+        <div class="note" style="margin:0;">
+          <strong>Option A (easiest):</strong> Plug in your NanoVNA turned <strong>on</strong> normally, then click
+          <strong>Enter DFU via Serial</strong>. It will detect whether you have an H or H4 and reboot into DFU mode.
+        </div>
+        <div class="note" style="margin:0;">
+          <strong>Option B (manual):</strong> Switch your NanoVNA <strong>off</strong>, hold the <strong>jog button</strong>
+          straight in while switching it <strong>on</strong> (screen stays dark or blank white), then plug in USB.
+        </div>
+        <div class="row" style="margin-top: 0.25rem;">
+          <button id="btnSerialDfu">Enter DFU via Serial</button>
+          <button id="btnConnect">Connect DFU Device</button>
+          <span id="connStatus" class="status-pill">Not connected</span>
+          <span id="boardBadge" class="status-pill" style="display:none;"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Step 2 — Choose Firmware</h2>
       <div class="col">
         <label class="radio-card">
-          <input type="radio" name="fw" value="firmware/H-smith-sd.bin" checked>
+          <input type="radio" name="fw" value="firmware/H-smith-sd.bin" data-board="H" checked>
           <div>
             <strong>NanoVNA-H (2.8") — DipStick Lite Smith + SD Card (LTO)</strong>
-            <span>Includes both the Smith chart and SD card commands (<code>91.4 KB</code>, built with <code>SMITH=1 KEEP_SD=1 USE_LTO=yes</code>).</span>
+            <span>Includes both the Smith chart and SD card commands (<code>~91.4 KB</code>, built with <code>SMITH=1 KEEP_SD=1 USE_LTO=yes</code>).</span>
           </div>
         </label>
         <label class="radio-card">
-          <input type="radio" name="fw" value="firmware/H-standard.bin">
+          <input type="radio" name="fw" value="firmware/H-standard.bin" data-board="H">
           <div>
             <strong>NanoVNA-H (2.8") — DipStick Lite Standard</strong>
             <span>Upstream Standard build with SD card support, no Smith chart.</span>
           </div>
         </label>
         <label class="radio-card">
-          <input type="radio" name="fw" value="firmware/H4.bin">
+          <input type="radio" name="fw" value="firmware/H4.bin" data-board="H4">
           <div>
             <strong>NanoVNA-H4 (4.0") — DipStick H4</strong>
             <span>For the 4" NanoVNA-H4 (<code>STM32F303</code>) only. Never flash H4 onto a 2.8" H.</span>
           </div>
         </label>
         <label class="radio-card">
-          <input type="radio" name="fw" value="custom">
+          <input type="radio" name="fw" value="custom" data-board="any">
           <div>
             <strong>Local <code>.bin</code> file</strong>
             <span>Select a custom firmware <code>.bin</code> from your computer.</span>
@@ -52,22 +77,28 @@
     </section>
 
     <section class="card">
-      <h2>2. Connect &amp; Flash</h2>
-      <div class="row" style="margin-bottom: 0.75rem;">
-        <button id="btnSerialDfu">Enter DFU via Serial</button>
-        <button id="btnConnect">Connect DFU Device</button>
-        <button id="btnBackup" disabled>Backup Flash (128 KB)</button>
-        <button id="btnFlash" class="primary" disabled>Flash Firmware</button>
-        <span id="connStatus" class="status-pill">Not connected</span>
-      </div>
-      <progress id="prog" value="0" max="100"></progress>
-      <div class="progress-meta">
-        <span id="progLabel">Idle</span>
-        <span id="progPct">0%</span>
+      <h2>Step 3 — Backup &amp; Flash</h2>
+      <div class="col" style="gap: 0.75rem;">
+        <label class="row" style="cursor:pointer; font-size:0.9rem;">
+          <input type="checkbox" id="chkAutoBackup" checked>
+          <span>Download a 128 KB flash backup automatically before flashing (recommended)</span>
+        </label>
+        <div class="row">
+          <button id="btnBackup" disabled>Backup Flash Now (128 KB)</button>
+          <button id="btnFlash" class="primary" disabled>Flash Firmware</button>
+        </div>
+        <div>
+          <progress id="prog" value="0" max="100"></progress>
+          <div class="progress-meta">
+            <span id="progLabel">Idle</span>
+            <span id="progPct">0%</span>
+          </div>
+        </div>
       </div>
       <p class="note">
-        Windows note: WebUSB requires the <strong>WinUSB</strong> driver on <code>STM32 BOOTLOADER</code> (via Zadig if not already installed).
-        If your NanoVNA-H stays on a white screen after flashing finishes, switch it off and back on.
+        Windows note: WebUSB requires the <strong>WinUSB</strong> driver on <code>STM32 BOOTLOADER</code>
+        (install once via <a href="https://zadig.akeo.ie/" target="_blank" rel="noreferrer">Zadig</a> if <code>Connect DFU Device</code> says Access Denied or shows no driver).
+        If your NanoVNA stays on a dark/white screen after flashing finishes, switch it <strong>off</strong> and back <strong>on</strong>.
       </p>
     </section>
 
@@ -82,6 +113,7 @@
 
     const FLASH_BASE = 0x08000000;
     const PAGE_SIZE = 2048;
+    const H_MAX_SIZE = 98304; // 96 KB before calibration area on STM32F072
 
     const $ = (id) => document.getElementById(id);
     const logEl = $("log");
@@ -89,13 +121,17 @@
     const progLabel = $("progLabel");
     const progPct = $("progPct");
     const connStatus = $("connStatus");
+    const boardBadge = $("boardBadge");
     const customFile = $("customFile");
+    const chkAutoBackup = $("chkAutoBackup");
     const btnSerialDfu = $("btnSerialDfu");
     const btnConnect = $("btnConnect");
     const btnBackup = $("btnBackup");
     const btnFlash = $("btnFlash");
 
     let dfu = null;
+    let activeUsbDevice = null;
+    let detectedBoard = null; // "H" | "H4" | null
 
     function log(msg) {
       const ts = new Date().toLocaleTimeString();
@@ -115,6 +151,24 @@
       connStatus.className = `status-pill ${cls}`.trim();
     }
 
+    function setDetectedBoard(board) {
+      detectedBoard = board;
+      if (!board) {
+        boardBadge.style.display = "none";
+        return;
+      }
+      boardBadge.style.display = "inline-block";
+      boardBadge.className = "status-pill ok";
+      boardBadge.textContent = board === "H4" ? "Detected: NanoVNA-H4" : "Detected: NanoVNA-H";
+
+      const targetVal = board === "H4" ? "firmware/H4.bin" : "firmware/H-smith-sd.bin";
+      const radio = document.querySelector(`input[name="fw"][value="${targetVal}"]`);
+      if (radio) {
+        radio.checked = true;
+        customFile.disabled = true;
+      }
+    }
+
     function updateButtons(busy = false) {
       const connected = dfu !== null;
       btnSerialDfu.disabled = busy || !("serial" in navigator);
@@ -130,8 +184,42 @@
     });
 
     if (!("usb" in navigator)) {
-      log("WebUSB is not supported in this browser. Use Chrome or Edge over HTTPS.");
+      $("browserWarn").style.display = "block";
       setStatus("WebUSB unsupported", "err");
+      log("WebUSB is not supported in this browser. Use Chrome or Edge.");
+    } else {
+      navigator.usb.addEventListener("disconnect", (ev) => {
+        if (activeUsbDevice && ev.device === activeUsbDevice) {
+          dfu = null;
+          activeUsbDevice = null;
+          setStatus("Disconnected", "warn");
+          updateButtons(false);
+          log("USB device disconnected.");
+        }
+      });
+    }
+
+    async function readSerialInfo(port) {
+      const writer = port.writable.getWriter();
+      const reader = port.readable.getReader();
+      let text = "";
+      try {
+        await writer.write(new TextEncoder().encode("\r\ninfo\r\n"));
+        const deadline = Date.now() + 800;
+        while (Date.now() < deadline) {
+          const readPromise = reader.read();
+          const timeoutPromise = new Promise((r) => setTimeout(() => r({ done: true }), 250));
+          const { value, done } = await Promise.race([readPromise, timeoutPromise]);
+          if (done || !value) break;
+          text += new TextDecoder().decode(value);
+          if (text.includes("ch>")) break;
+        }
+      } finally {
+        try { await reader.cancel(); } catch (_) {}
+        reader.releaseLock();
+        writer.releaseLock();
+      }
+      return text;
     }
 
     btnSerialDfu.addEventListener("click", async () => {
@@ -140,6 +228,16 @@
           filters: [{ usbVendorId: 0x0483, usbProductId: 0x5740 }],
         });
         await port.open({ baudRate: 115200 });
+
+        const infoText = await readSerialInfo(port);
+        if (/Board:\s*NanoVNA-H4/i.test(infoText)) {
+          setDetectedBoard("H4");
+          log("Detected NanoVNA-H4 via serial; selected H4 firmware.");
+        } else if (/Board:\s*NanoVNA-H\b/i.test(infoText)) {
+          setDetectedBoard("H");
+          log("Detected NanoVNA-H via serial; selected NanoVNA-H Smith + SD firmware.");
+        }
+
         const writer = port.writable.getWriter();
         await writer.write(new TextEncoder().encode("\r\nreset dfu\r\n"));
         writer.releaseLock();
@@ -155,39 +253,46 @@
         if (dfu) {
           await dfu.close();
           dfu = null;
+          activeUsbDevice = null;
         }
         const dev = await navigator.usb.requestDevice({
           filters: [{ vendorId: 0x0483, productId: 0xdf11 }],
         });
         dfu = new DfuSeDevice(dev);
         await dfu.open();
+        activeUsbDevice = dev;
         setStatus(`Connected: ${dev.productName || "STM32 DFU"}`, "ok");
         log(`Connected to ${dev.manufacturerName || "STM"} ${dev.productName || "0483:df11"}`);
         updateButtons(false);
       } catch (e) {
         dfu = null;
+        activeUsbDevice = null;
         setStatus("Connection failed", "err");
         log(`Connect error: ${e.message}`);
         updateButtons(false);
       }
     });
 
+    async function performBackup() {
+      log("Reading 128 KB flash backup...");
+      const data = await dfu.readRange(FLASH_BASE, 131072, (cur, tot) => {
+        setProgress(`Backing up (${cur}/${tot} B)`, cur, tot);
+      });
+      const blob = new Blob([data], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nanovna-backup-${new Date().toISOString().slice(0, 10)}.bin`;
+      a.click();
+      URL.revokeObjectURL(url);
+      log("Backup downloaded.");
+    }
+
     btnBackup.addEventListener("click", async () => {
       if (!dfu) return;
       updateButtons(true);
       try {
-        log("Reading 128 KB flash backup...");
-        const data = await dfu.readRange(FLASH_BASE, 131072, (cur, tot) => {
-          setProgress(`Backing up (${cur}/${tot} B)`, cur, tot);
-        });
-        const blob = new Blob([data], { type: "application/octet-stream" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `nanovna-backup-${new Date().toISOString().slice(0, 10)}.bin`;
-        a.click();
-        URL.revokeObjectURL(url);
-        log("Backup saved.");
+        await performBackup();
         setProgress("Backup complete", 1, 1);
       } catch (e) {
         log(`Backup failed: ${e.message}`);
@@ -198,17 +303,29 @@
     });
 
     async function loadSelectedFirmware() {
-      const selected = document.querySelector('input[name="fw"]:checked').value;
+      const radio = document.querySelector('input[name="fw"]:checked');
+      const selected = radio.value;
+      const fwBoard = radio.dataset.board;
+
+      if (detectedBoard && fwBoard !== "any" && fwBoard !== detectedBoard) {
+        throw new Error(`Safety stop: detected NanoVNA-${detectedBoard}, but selected ${fwBoard} firmware.`);
+      }
+
       if (selected === "custom") {
         const file = customFile.files[0];
         if (!file) throw new Error("Choose a local .bin file first.");
-        log(`Loaded local file: ${file.name} (${file.size} B)`);
-        return new Uint8Array(await file.arrayBuffer());
+        const buf = new Uint8Array(await file.arrayBuffer());
+        if (detectedBoard === "H" && buf.length > H_MAX_SIZE) {
+          throw new Error(`Safety stop: ${file.name} (${buf.length} B) exceeds NanoVNA-H 96 KB limit.`);
+        }
+        log(`Loaded local file: ${file.name} (${buf.length} B)`);
+        return buf;
       }
+
       log(`Fetching ${selected}...`);
       const res = await fetch(selected);
       if (!res.ok) {
-        throw new Error(`Failed to fetch ${selected} (${res.status}). Use GitHub Pages or select a local .bin file.`);
+        throw new Error(`Failed to fetch ${selected} (${res.status}). Open via GitHub Pages or choose a local .bin file.`);
       }
       const buf = new Uint8Array(await res.arrayBuffer());
       log(`Fetched ${selected} (${buf.length} B)`);
@@ -221,6 +338,11 @@
       try {
         const fw = await loadSelectedFirmware();
         await dfu.ensureIdle();
+
+        if (chkAutoBackup.checked) {
+          await performBackup();
+          await dfu.ensureIdle();
+        }
 
         log(`Erasing ${Math.ceil(fw.length / PAGE_SIZE)} pages...`);
         await dfu.eraseRange(FLASH_BASE, fw.length, PAGE_SIZE, (p, tot) => {
@@ -236,9 +358,10 @@
         await dfu.leave();
         await dfu.close();
         dfu = null;
+        activeUsbDevice = null;
         setStatus("Flashed — power cycle if needed", "ok");
         setProgress("Done", 1, 1);
-        log("Flash complete! Switch the NanoVNA off and back on if it stays in DFU.");
+        log("Flash complete! Switch the NanoVNA off and back on if it stays on a dark/white screen.");
       } catch (e) {
         log(`Flash error: ${e.message}`);
         setProgress("Flash failed", 0, 1);
