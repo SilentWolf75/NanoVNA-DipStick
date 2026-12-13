@@ -157,10 +157,17 @@ progress {
 .progress-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 0.82rem;
+  align-items: center;
+  font-size: 0.85rem;
   color: var(--muted);
   font-family: var(--mono);
-  margin-top: 0.35rem;
+  margin-top: 0.4rem;
+}
+
+#progPct {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
 }
 
 pre#log {

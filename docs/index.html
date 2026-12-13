@@ -139,11 +139,17 @@
       logEl.scrollTop = logEl.scrollHeight;
     }
 
-    function setProgress(label, current, total) {
-      const pct = total > 0 ? Math.round((current / total) * 100) : 0;
+    const BASE_TITLE = document.title;
+
+    function setProgress(label, current, total, overallPct = null) {
+      const stagePct = total > 0 ? Math.round((current / total) * 100) : 0;
+      const pct = overallPct !== null ? Math.round(overallPct) : stagePct;
       progEl.value = pct;
-      progLabel.textContent = label;
+      progLabel.textContent = total > 1 && label !== "Idle" && label !== "Done"
+        ? `${label} (${stagePct}%)`
+        : label;
       progPct.textContent = `${pct}%`;
+      document.title = pct > 0 && pct < 100 ? `${pct}% — ${BASE_TITLE}` : BASE_TITLE;
     }
 
     function setStatus(text, cls = "") {
@@ -276,7 +282,7 @@
     async function performBackup() {
       log("Reading 128 KB flash backup...");
       const data = await dfu.readRange(FLASH_BASE, 131072, (cur, tot) => {
-        setProgress(`Backing up (${cur}/${tot} B)`, cur, tot);
+        setProgress(`Backing up ${cur}/${tot} B`, cur, tot);
       });
       const blob = new Blob([data], { type: "application/octet-stream" });
       const url = URL.createObjectURL(blob);
@@ -346,12 +352,14 @@
 
         log(`Erasing ${Math.ceil(fw.length / PAGE_SIZE)} pages...`);
         await dfu.eraseRange(FLASH_BASE, fw.length, PAGE_SIZE, (p, tot) => {
-          setProgress(`Erasing page ${p}/${tot}`, p, tot);
+          const overall = (p / tot) * 35;
+          setProgress(`Erasing page ${p}/${tot}`, p, tot, overall);
         });
 
         log(`Writing ${fw.length} bytes...`);
         await dfu.writeRange(FLASH_BASE, fw, (cur, tot) => {
-          setProgress(`Writing (${cur}/${tot} B)`, cur, tot);
+          const overall = 35 + (cur / tot) * 65;
+          setProgress(`Writing ${cur}/${tot} B`, cur, tot, overall);
         });
 
         log("Leaving DFU mode...");
