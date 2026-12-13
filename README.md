@@ -7,6 +7,22 @@ an arrow pointing at the right connector.
 Built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) by DiSlord, which is
 based on the original [NanoVNA](https://github.com/ttrftech/NanoVNA) by edy555.
 
+## Fork Changes (`SilentWolf75/NanoVNA-DipStick`)
+
+This fork adds LTO-enabled **Smith chart + SD card** support on the 2.8" NanoVNA-H (`STM32F072xB`):
+
+- **Keep SD card support in `SMITH=1` builds (`KEEP_SD=1`):** [nanovna.h](nanovna.h) guards `#undef __USE_SD_CARD__` with `#ifndef DT_LITE_KEEP_SD`, and [Makefile](Makefile) exposes `KEEP_SD=1` (`-DDT_LITE_KEEP_SD`). Default `SMITH=1` builds remain unchanged when `KEEP_SD=1` is not set.
+- **Fit both features in 96 KB (`flash0`) via `USE_LTO=yes`:**
+  - Upstream Standard (`TARGET=F072`, no LTO): `91,384` B (SD card, no Smith)
+  - Standard + `USE_LTO=yes`: `89,108` B (saves `2,276` B)
+  - `SMITH=1 USE_LTO=yes`: `84,076` B (`14,228` B free)
+  - `SMITH=1 KEEP_SD=1 USE_LTO=yes`: `91,384` B (`6,920` B free, **both** Smith chart and SD card enabled)
+- **Build command:**
+  ```sh
+  make TARGET=F072 SMITH=1 KEEP_SD=1 USE_LTO=yes
+  ```
+- **Hardware verified:** Flashed and verified on a real NanoVNA-H (`STM32F072xB`, `DipStick Lite 0.16-smith` / `1.2.52`, with `sd_list` / `sd_read` / `sd_delete` active).
+
 **Bug reports and feature requests: please use
 [GitHub Issues](https://github.com/HamRadioDude/NanoVNA-DipStick/issues)**,
 not YouTube comments or email. Everything stays in one place, nothing gets
