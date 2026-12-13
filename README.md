@@ -21,6 +21,7 @@ This fork adds LTO-enabled **Smith chart + SD card** support on the 2.8" NanoVNA
   ```sh
   make TARGET=F072 SMITH=1 KEEP_SD=1 USE_LTO=yes
   ```
+- **Version label & Windows DFU helper:** `KEEP_SD=1` reports `Lite 0.16-smith+sd` in `info`/About, and [tools/flash-win.ps1](tools/flash-win.ps1) automates COM-port DFU entry, flash/calibration backup, and `dfu-util` flashing on Windows.
 - **Hardware verified:** Flashed and verified on a real NanoVNA-H (`STM32F072xB`, `DipStick Lite 0.16-smith` / `1.2.52`, with `sd_list` / `sd_read` / `sd_delete` active).
 
 **Bug reports and feature requests: please use

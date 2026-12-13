@@ -98,6 +98,16 @@ jobs:
       - name: DipStick Lite size report and symbol contract
         run: tools/check_lite.sh build/H.elf
 
+      - name: Build DipStick Lite (Smith + SD card with LTO)
+        run: |
+          make -j"$(nproc)" TARGET=F072 SMITH=1 KEEP_SD=1 USE_LTO=yes BUILDDIR=build_smith_sd
+          arm-none-eabi-size build_smith_sd/H.elf
+          cp build_smith_sd/H.bin H-smith-sd.bin
+          echo "- DipStick Lite (Smith + SD, LTO): $(stat -c %s H-smith-sd.bin) bytes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: DipStick Lite (Smith + SD) size report and symbol contract
+        run: tools/check_lite.sh build_smith_sd/H.elf
+
       - name: Build DipStick Lite debug image (dtlog, dtstack)
         run: make -j"$(nproc)" TARGET=F072 DT_DEBUG=1 BUILDDIR=build_dbg
 
@@ -108,6 +118,7 @@ jobs:
           path: |
             H4.bin
             build/H.bin
+            H-smith-sd.bin
             tools/sim/out/
             tools/sim/out_lite/
           retention-days: 14
