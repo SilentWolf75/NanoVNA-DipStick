@@ -45,10 +45,10 @@
       <h2>Step 2 — Choose Firmware</h2>
       <div class="col">
         <label class="radio-card">
-          <input type="radio" name="fw" value="firmware/H-smith-sd.bin" data-board="H" checked>
+          <input type="radio" name="fw" value="firmware/H-smith.bin" data-board="H" checked>
           <div>
-            <strong>NanoVNA-H (2.8") — DipStick Lite Smith + SD Card (LTO)</strong>
-            <span>Includes both the Smith chart and SD card commands (<code>~91.4 KB</code>, built with <code>SMITH=1 KEEP_SD=1 USE_LTO=yes</code>).</span>
+            <strong>NanoVNA-H (2.8") — DipStick Lite Smith</strong>
+            <span>Includes the Smith chart (without SD card commands). Recommended for most NanoVNA-H units.</span>
           </div>
         </label>
         <label class="radio-card">
@@ -167,7 +167,7 @@
       boardBadge.className = "status-pill ok";
       boardBadge.textContent = board === "H4" ? "Detected: NanoVNA-H4" : "Detected: NanoVNA-H";
 
-      const targetVal = board === "H4" ? "firmware/H4.bin" : "firmware/H-smith-sd.bin";
+      const targetVal = board === "H4" ? "firmware/H4.bin" : "firmware/H-smith.bin";
       const radio = document.querySelector(`input[name="fw"][value="${targetVal}"]`);
       if (radio) {
         radio.checked = true;

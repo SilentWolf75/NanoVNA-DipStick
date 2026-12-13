@@ -27,8 +27,8 @@ jobs:
         run: |
           mkdir -p docs/firmware
 
-          make -j"$(nproc)" TARGET=F072 SMITH=1 KEEP_SD=1 USE_LTO=yes BUILDDIR=build_smith_sd
-          cp build_smith_sd/H.bin docs/firmware/H-smith-sd.bin
+          make -j"$(nproc)" TARGET=F072 SMITH=1 BUILDDIR=build_smith
+          cp build_smith/H.bin docs/firmware/H-smith.bin
 
           make -j"$(nproc)" TARGET=F072 BUILDDIR=build_std
           cp build_std/H.bin docs/firmware/H-standard.bin
